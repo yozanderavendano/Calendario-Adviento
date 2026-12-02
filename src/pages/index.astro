@@ -1,0 +1,208 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { isSupabaseConfigured } from '../lib/supabase.js';
+---
+
+<Layout title="Crea tu Calendario de Adviento Romántico">
+  <main class="home-wrap">
+    <header class="hero">
+      <span class="badge">Edición Diciembre · 24 Cartas</span>
+      <h1 class="hero-title">Un detalle cada día hasta Navidad</h1>
+      <p class="hero-sub">
+        Escribe 24 cartas personalizadas desde tu teléfono y envía un enlace único a tu pareja.
+        Cada día a las <strong>00:00</strong> se desbloqueará una nueva carta para leer.
+      </p>
+    </header>
+
+    {!isSupabaseConfigured && (
+      <div class="alert-box">
+        <strong>Configuración pendiente:</strong> Agrega tus variables <code>PUBLIC_SUPABASE_URL</code> y
+        <code>PUBLIC_SUPABASE_ANON_KEY</code> en el archivo <code>.env</code> (o en Vercel) para guardar calendarios en la nube.
+      </div>
+    )}
+
+    <section class="grid-two">
+      <div class="card-paper">
+        <h2 style="margin-bottom: 0.35rem;">Crear nuevo calendario</h2>
+        <p style="color: var(--ink-muted); font-size: 0.95rem; margin-bottom: 1.25rem;">
+          Configura los nombres y un PIN secreto de 4 a 6 dígitos para editar tus cartas cuando quieras.
+        </p>
+
+        <form id="create-form" class="form-stack">
+          <div>
+            <label class="label" for="creatorName">Tu nombre (quien escribe)</label>
+            <input id="creatorName" name="creatorName" class="input-field" placeholder="Ej. Gabino" required />
+          </div>
+
+          <div>
+            <label class="label" for="partnerName">Nombre de tu pareja (quien recibe)</label>
+            <input id="partnerName" name="partnerName" class="input-field" placeholder="Ej. Valentina" required />
+          </div>
+
+          <div>
+            <label class="label" for="pin">PIN secreto de editor</label>
+            <input
+              id="pin"
+              name="pin"
+              type="password"
+              inputmode="numeric"
+              minlength="4"
+              maxlength="8"
+              class="input-field"
+              placeholder="Ej. 2412"
+              required
+            />
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="create-btn">
+            Crear mi calendario
+          </button>
+          <p id="create-error" class="error-msg"></p>
+        </form>
+      </div>
+
+      <div class="card-paper" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <h2 style="margin-bottom: 0.35rem;">¿Ya creaste uno?</h2>
+          <p style="color: var(--ink-muted); font-size: 0.95rem; margin-bottom: 1.25rem;">
+            Ingresa el código de tu calendario para volver a tu modo editor y seguir escribiendo cartas.
+          </p>
+
+          <form id="resume-form" class="form-stack">
+            <div>
+              <label class="label" for="existingId">Código del calendario</label>
+              <input id="existingId" class="input-field" placeholder="Ej. a8k29x1p" required />
+            </div>
+            <button type="submit" class="btn btn-secondary">Ir al modo editor</button>
+          </form>
+        </div>
+
+        <div class="how-box">
+          <strong>Dos modos separados:</strong>
+          <ul>
+            <li><strong>Tú (Editor):</strong> Escribes y editas con autoguardado usando tu PIN.</li>
+            <li><strong>Tu pareja (Solo lectura):</strong> Abre su enlace, toca la puerta y lee solo las cartas desbloqueadas.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .home-wrap {
+    padding: 1rem 0 3rem;
+  }
+  .hero {
+    text-align: center;
+    max-width: 660px;
+    margin: 0 auto 2rem;
+  }
+  .badge {
+    display: inline-block;
+    background: rgba(139, 38, 53, 0.1);
+    color: var(--burgundy);
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+  }
+  .hero-title {
+    font-size: clamp(2rem, 5vw, 3rem);
+    color: var(--burgundy);
+    margin-bottom: 0.75rem;
+  }
+  .hero-sub {
+    color: var(--ink-muted);
+    font-size: 1.05rem;
+  }
+  .grid-two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.25rem;
+  }
+  .form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .label {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+  }
+  .error-msg {
+    color: #b00020;
+    font-size: 0.9rem;
+    min-height: 1.2rem;
+  }
+  .alert-box {
+    background: #fff3cd;
+    border: 1px solid #e6c675;
+    color: #664d03;
+    padding: 1rem;
+    border-radius: 14px;
+    margin-bottom: 1.5rem;
+    font-size: 0.92rem;
+  }
+  .how-box {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px dashed #decbb8;
+    font-size: 0.9rem;
+    color: var(--ink-muted);
+  }
+  .how-box ul {
+    margin-top: 0.45rem;
+    padding-left: 1.2rem;
+  }
+</style>
+
+<script>
+  const createForm = document.getElementById('create-form');
+  const createError = document.getElementById('create-error');
+  const createBtn = document.getElementById('create-btn');
+
+  createForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    createError.textContent = '';
+    createBtn.disabled = true;
+    createBtn.textContent = 'Creando...';
+
+    const creatorName = document.getElementById('creatorName').value.trim();
+    const partnerName = document.getElementById('partnerName').value.trim();
+    const pin = document.getElementById('pin').value.trim();
+
+    try {
+      const res = await fetch('/api/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ creatorName, partnerName, pin })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo crear el calendario.');
+      }
+
+      sessionStorage.setItem(`pin_${data.id}`, pin);
+      window.location.href = `/editar/${data.id}`;
+    } catch (err) {
+      createError.textContent = err.message;
+      createBtn.disabled = false;
+      createBtn.textContent = 'Crear mi calendario';
+    }
+  });
+
+  const resumeForm = document.getElementById('resume-form');
+  resumeForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = document.getElementById('existingId').value.trim();
+    const cleanId = raw.split('/').pop();
+    if (cleanId) {
+      window.location.href = `/editar/${cleanId}`;
+    }
+  });
+</script>

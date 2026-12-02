@@ -1,0 +1,311 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
+
+const { id } = Astro.params;
+
+let calendar = null;
+let loadError = '';
+
+if (!isSupabaseConfigured) {
+  loadError = 'Falta configurar Supabase en las variables de entorno.';
+} else {
+  const { data, error } = await supabase
+    .from('calendars')
+    .select('id, creator_name, partner_name, letters')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) {
+    loadError = 'Calendario no encontrado.';
+  } else {
+    calendar = data;
+  }
+}
+
+const days = Array.from({ length: 24 }, (_, i) => i + 1);
+---
+
+<Layout title={calendar ? `Editar calendario para ${calendar.partner_name}` : 'Editor de Calendario'}>
+  {loadError ? (
+    <div class="card-paper" style="text-align: center; margin-top: 2rem;">
+      <h2>Error</h2>
+      <p style="margin: 0.75rem 0 1.25rem;">{loadError}</p>
+      <a href="/" class="btn btn-primary">Ir al inicio</a>
+    </div>
+  ) : (
+    <div id="editor-app" data-calendar={JSON.stringify(calendar)}>
+      <!-- Pantalla de bloqueo por PIN -->
+      <section id="pin-gate" class="card-paper pin-box">
+        <span class="badge-mode">Modo Editor</span>
+        <h1 style="margin: 0.5rem 0;">Calendario para {calendar.partner_name}</h1>
+        <p style="color: var(--ink-muted); margin-bottom: 1.25rem;">
+          Ingresa tu PIN secreto para escribir y guardar las 24 cartas.
+        </p>
+        <form id="pin-form" style="display: flex; flex-direction: column; gap: 0.9rem;">
+          <input
+            id="pin-input"
+            type="password"
+            inputmode="numeric"
+            class="input-field"
+            placeholder="Tu PIN de editor"
+            required
+          />
+          <button type="submit" class="btn btn-primary">Desbloquear editor</button>
+          <p id="pin-error" style="color: #b00020; font-size: 0.9rem;"></p>
+        </form>
+      </section>
+
+      <!-- Panel principal del editor -->
+      <section id="editor-workspace" class="hidden">
+        <header class="editor-header card-paper">
+          <div>
+            <span class="badge-mode">Modo Editor · Autoguardado activo</span>
+            <h1 style="font-size: 1.65rem; margin-top: 0.35rem;">
+              Cartas de {calendar.creator_name} para {calendar.partner_name}
+            </h1>
+            <p id="save-status" class="save-status">Listo para escribir</p>
+          </div>
+
+          <div class="share-actions">
+            <button id="copy-link-btn" class="btn btn-primary">
+              Copiar enlace para {calendar.partner_name}
+            </button>
+            <a href={`/c/${calendar.id}`} target="_blank" class="btn btn-secondary">
+              Ver vista de lectura
+            </a>
+          </div>
+        </header>
+
+        <!-- Selector de días del 1 al 24 -->
+        <div class="day-pills" id="day-pills">
+          {days.map((day) => (
+            <button type="button" class="day-pill" data-day={day}>
+              {day}
+            </button>
+          ))}
+        </div>
+
+        <!-- Formulario de carta del día seleccionado -->
+        <div class="card-paper" style="margin-top: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h2 id="current-day-heading">Carta del 1 de diciembre</h2>
+            <span id="letter-count" style="font-size: 0.88rem; color: var(--ink-muted);">0 / 24 listas</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div>
+              <label class="label" for="letter-title">Título romántico (opcional)</label>
+              <input
+                id="letter-title"
+                class="input-field"
+                placeholder="Ej. Lo que más admiro de ti..."
+              />
+            </div>
+
+            <div>
+              <label class="label" for="letter-content">Mensaje de la carta</label>
+              <textarea
+                id="letter-content"
+                rows="8"
+                class="textarea-field"
+                placeholder="Escribe aquí lo que quieres que lea este día..."
+              ></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  )}
+</Layout>
+
+<style>
+  .hidden { display: none !important; }
+  .pin-box {
+    max-width: 420px;
+    margin: 2.5rem auto;
+    text-align: center;
+  }
+  .badge-mode {
+    display: inline-block;
+    background: rgba(45, 76, 62, 0.12);
+    color: var(--forest);
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .editor-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .save-status {
+    font-size: 0.88rem;
+    color: var(--forest);
+    margin-top: 0.25rem;
+  }
+  .share-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  .day-pills {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+    gap: 0.5rem;
+  }
+  .day-pill {
+    height: 44px;
+    border-radius: 12px;
+    border: 1.5px solid #decbb8;
+    background: #fffdf9;
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    color: var(--ink-dark);
+  }
+  .day-pill.has-content {
+    background: #e7f0eb;
+    border-color: var(--forest);
+    color: var(--forest);
+  }
+  .day-pill.active {
+    background: var(--burgundy);
+    border-color: var(--burgundy);
+    color: #fffaf3;
+  }
+  .label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.92rem;
+    margin-bottom: 0.35rem;
+  }
+</style>
+
+<script>
+  const appEl = document.getElementById('editor-app');
+  if (appEl) {
+    const calendar = JSON.parse(appEl.dataset.calendar || '{}');
+    const letters = calendar.letters || {};
+    const pinGate = document.getElementById('pin-gate');
+    const workspace = document.getElementById('editor-workspace');
+    const pinForm = document.getElementById('pin-form');
+    const pinInput = document.getElementById('pin-input');
+    const pinError = document.getElementById('pin-error');
+    const titleInput = document.getElementById('letter-title');
+    const contentInput = document.getElementById('letter-content');
+    const saveStatus = document.getElementById('save-status');
+    const dayHeading = document.getElementById('current-day-heading');
+    const letterCount = document.getElementById('letter-count');
+    const copyLinkBtn = document.getElementById('copy-link-btn');
+
+    let currentDay = 1;
+    let activePin = sessionStorage.getItem(`pin_${calendar.id}`) || '';
+    let saveTimer = null;
+
+    async function verifyPin(pin) {
+      const res = await fetch('/api/verify-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: calendar.id, pin })
+      });
+      return res.ok;
+    }
+
+    function updatePillsUI() {
+      let completed = 0;
+      document.querySelectorAll('.day-pill').forEach((pill) => {
+        const d = Number(pill.dataset.day);
+        const hasText = Boolean(letters[String(d)]?.content?.trim());
+        if (hasText) completed++;
+        pill.classList.toggle('has-content', hasText);
+        pill.classList.toggle('active', d === currentDay);
+      });
+      letterCount.textContent = `${completed} / 24 listas`;
+    }
+
+    function selectDay(day) {
+      currentDay = day;
+      dayHeading.textContent = `Carta del ${day} de diciembre`;
+      const entry = letters[String(day)] || { title: '', content: '' };
+      titleInput.value = entry.title || '';
+      contentInput.value = entry.content || '';
+      updatePillsUI();
+    }
+
+    async function saveToCloud() {
+      saveStatus.textContent = 'Guardando cambios...';
+      try {
+        const res = await fetch('/api/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: calendar.id,
+            pin: activePin,
+            letters
+          })
+        });
+        if (!res.ok) throw new Error('Error al guardar');
+        saveStatus.textContent = 'Guardado automáticamente en la nube ✓';
+      } catch {
+        saveStatus.textContent = 'No se pudo guardar. Revisa tu conexión.';
+      }
+    }
+
+    function handleInput() {
+      letters[String(currentDay)] = {
+        title: titleInput.value,
+        content: contentInput.value
+      };
+      updatePillsUI();
+      saveStatus.textContent = 'Escribiendo...';
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveToCloud, 700);
+    }
+
+    async function unlockEditor(pin) {
+      const ok = await verifyPin(pin);
+      if (!ok) {
+        pinError.textContent = 'PIN incorrecto. Intenta de nuevo.';
+        return;
+      }
+      activePin = pin;
+      sessionStorage.setItem(`pin_${calendar.id}`, pin);
+      pinGate.classList.add('hidden');
+      workspace.classList.remove('hidden');
+      selectDay(1);
+    }
+
+    if (activePin) {
+      unlockEditor(activePin);
+    }
+
+    pinForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      pinError.textContent = '';
+      unlockEditor(pinInput.value.trim());
+    });
+
+    document.querySelectorAll('.day-pill').forEach((pill) => {
+      pill.addEventListener('click', () => selectDay(Number(pill.dataset.day)));
+    });
+
+    titleInput?.addEventListener('input', handleInput);
+    contentInput?.addEventListener('input', handleInput);
+
+    copyLinkBtn?.addEventListener('click', async () => {
+      const shareUrl = `${window.location.origin}/c/${calendar.id}`;
+      await navigator.clipboard.writeText(shareUrl);
+      const original = copyLinkBtn.textContent;
+      copyLinkBtn.textContent = '¡Enlace copiado!';
+      setTimeout(() => {
+        copyLinkBtn.textContent = original;
+      }, 2200);
+    });
+  }
+</script>

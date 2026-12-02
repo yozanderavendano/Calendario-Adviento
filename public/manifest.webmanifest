@@ -1,0 +1,18 @@
+{
+  "name": "Cartas de Diciembre — Calendario de Adviento",
+  "short_name": "Adviento",
+  "description": "Un calendario de adviento romántico con 24 cartas para abrir día a día.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fdf6ee",
+  "theme_color": "#8b2635",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

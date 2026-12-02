@@ -1,0 +1,506 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase.js';
+
+const { id } = Astro.params;
+
+let calendar = null;
+let loadError = '';
+
+if (!isSupabaseConfigured) {
+  loadError = 'Falta configurar la conexión a Supabase.';
+} else {
+  const { data, error } = await supabase
+    .from('calendars')
+    .select('id, creator_name, partner_name, letters')
+    .eq('id', id)
+    .single();
+
+  if (error || !data) {
+    loadError = 'No encontramos este calendario. Verifica que el enlace sea correcto.';
+  } else {
+    calendar = data;
+  }
+}
+
+const days = Array.from({ length: 24 }, (_, i) => i + 1);
+---
+
+<Layout title={calendar ? `Para ${calendar.partner_name} · Calendario de Adviento` : 'Calendario de Adviento'}>
+  {loadError ? (
+    <div class="card-paper" style="text-align: center; margin-top: 2rem;">
+      <h2>Ups...</h2>
+      <p style="margin: 0.75rem 0 1.25rem; color: var(--ink-muted);">{loadError}</p>
+      <a href="/" class="btn btn-primary">Volver al inicio</a>
+    </div>
+  ) : (
+    <div id="reader-app" data-calendar={JSON.stringify(calendar)}>
+      <!-- Pantalla 1: Puerta de entrada estilo video -->
+      <section id="door-screen" class="door-screen">
+        <div class="door-card">
+          <p class="door-eyebrow">Diciembre ha llegado</p>
+          <h1 class="door-title">
+            <span class="font-script door-script">{calendar.creator_name}</span>
+            te espera dentro, {calendar.partner_name}
+          </h1>
+          <p class="door-desc">
+            Hay 24 cartas guardadas aquí para ti. Cada medianoche (00:00) se abrirá una nueva.
+          </p>
+
+          <button id="knock-btn" class="door-illustration" aria-label="Llamar a la puerta para entrar">
+            <div class="door-arch">
+              <div class="door-wreath">❄</div>
+              <span class="door-cta">Llama para entrar</span>
+              <span class="door-knob"></span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Pantalla 2: Tablero Bento / Collage del 1 al 24 -->
+      <section id="board-screen" class="board-screen hidden">
+        <header class="board-header">
+          <div>
+            <p class="board-sub">Con todo mi amor, {calendar.creator_name}</p>
+            <h1 class="board-title">Para {calendar.partner_name}</h1>
+          </div>
+          <button id="demo-toggle" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.45rem 0.9rem;">
+            Simular Diciembre
+          </button>
+        </header>
+
+        <!-- Aviso dentro de la app cuando la carta del día ya está disponible -->
+        <div id="daily-banner" class="daily-banner hidden">
+          <div class="daily-banner-text">
+            <span class="bell">🔔</span>
+            <p id="daily-banner-msg"></p>
+          </div>
+          <button id="open-today-btn" class="btn btn-primary" style="padding: 0.55rem 1.1rem; font-size: 0.9rem;">
+            Leer ahora
+          </button>
+        </div>
+
+        <div class="bento-grid" id="bento-grid">
+          {days.map((day) => (
+            <button
+              type="button"
+              class={`bento-tile tile-${day}`}
+              data-day={day}
+            >
+              <span class="tile-num">{day}</span>
+              <span class="tile-status" id={`status-${day}`}>🔒</span>
+              {day === 24 && <span class="tile-special">Nochebuena</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <!-- Modal para leer carta o mostrar aviso de fecha futura -->
+      <dialog id="letter-modal" class="letter-modal">
+        <div class="modal-paper">
+          <button id="close-modal" class="close-btn" aria-label="Cerrar">&times;</button>
+          <p id="modal-date-tag" class="modal-tag"></p>
+          <h2 id="modal-title" class="modal-heading"></h2>
+          <div id="modal-body" class="modal-body"></div>
+          <p id="modal-sign" class="font-script modal-sign"></p>
+        </div>
+      </dialog>
+    </div>
+  )}
+</Layout>
+
+<style>
+  .hidden {
+    display: none !important;
+  }
+
+  /* Puerta de entrada */
+  .door-screen {
+    min-height: 84vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem 0;
+  }
+  .door-card {
+    background: var(--bg-paper);
+    border: 1.5px solid rgba(139, 38, 53, 0.2);
+    border-radius: 28px;
+    padding: 2.25rem 1.5rem;
+    text-align: center;
+    max-width: 440px;
+    width: 100%;
+    box-shadow: var(--shadow-soft);
+  }
+  .door-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 0.78rem;
+    color: var(--burgundy);
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  .door-title {
+    font-size: 1.65rem;
+    color: var(--ink-dark);
+    margin-bottom: 0.75rem;
+  }
+  .door-script {
+    display: block;
+    font-size: 2.8rem;
+    color: var(--burgundy);
+    margin-bottom: 0.15rem;
+  }
+  .door-desc {
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+    margin-bottom: 1.75rem;
+  }
+  .door-illustration {
+    background: none;
+    border: none;
+    cursor: pointer;
+    margin: 0 auto;
+    display: block;
+  }
+  .door-arch {
+    width: 190px;
+    height: 265px;
+    background: linear-gradient(165deg, #8b2635 0%, #5e1621 100%);
+    border-radius: 95px 95px 14px 14px;
+    border: 5px solid #d9b382;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fffaf3;
+    box-shadow: 0 18px 34px rgba(94, 22, 33, 0.28);
+    transition: transform 0.25s ease;
+  }
+  .door-illustration:hover .door-arch {
+    transform: translateY(-4px) scale(1.02);
+  }
+  .door-wreath {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: 3px solid #9ab89d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    margin-bottom: 1rem;
+    background: rgba(45, 76, 62, 0.65);
+  }
+  .door-cta {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    padding: 0 1rem;
+  }
+  .door-knob {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #e3c184;
+    position: absolute;
+    right: 22px;
+    top: 56%;
+  }
+
+  /* Tablero Bento */
+  .board-screen {
+    padding: 0.5rem 0 3rem;
+  }
+  .board-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .board-sub {
+    font-size: 0.9rem;
+    color: var(--ink-muted);
+  }
+  .board-title {
+    font-size: 1.9rem;
+    color: var(--burgundy);
+  }
+
+  .daily-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    background: linear-gradient(135deg, #fff5e4 0%, #f8e2da 100%);
+    border: 1.5px solid var(--burgundy);
+    border-radius: 18px;
+    padding: 0.95rem 1.15rem;
+    margin-bottom: 1.35rem;
+    box-shadow: 0 8px 20px rgba(139, 38, 53, 0.12);
+  }
+  .daily-banner-text {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.96rem;
+    font-weight: 600;
+  }
+  .bell {
+    font-size: 1.35rem;
+  }
+
+  .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 92px;
+    gap: 0.75rem;
+  }
+
+  .bento-tile {
+    border: none;
+    border-radius: 18px;
+    padding: 0.85rem;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    cursor: pointer;
+    font-family: 'Playfair Display', serif;
+    color: #fffaf3;
+    box-shadow: 0 6px 16px rgba(44, 29, 24, 0.08);
+    transition: transform 0.18s ease, filter 0.2s ease;
+  }
+  .bento-tile:hover {
+    transform: translateY(-2px);
+  }
+  .tile-num {
+    font-size: 1.55rem;
+    font-weight: 700;
+  }
+  .tile-status {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.75rem;
+    font-size: 0.9rem;
+  }
+  .tile-special {
+    font-family: 'Lora', serif;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.92;
+  }
+
+  /* Paleta cálida asimétrica tipo collage */
+  .bento-tile:nth-child(4n + 1) { background: #8b2635; }
+  .bento-tile:nth-child(4n + 2) { background: #2d4c3e; }
+  .bento-tile:nth-child(4n + 3) { background: #b85d43; }
+  .bento-tile:nth-child(4n + 4) { background: #c58f3d; color: #2c1d18; }
+
+  .tile-1 { grid-column: span 2; }
+  .tile-5 { grid-row: span 2; }
+  .tile-9 { grid-column: span 2; }
+  .tile-14 { grid-row: span 2; }
+  .tile-18 { grid-column: span 2; }
+  .tile-24 {
+    grid-column: span 2;
+    grid-row: span 2;
+    background: linear-gradient(145deg, #7c1d2b 0%, #b5384a 100%) !important;
+    color: #fffaf3 !important;
+    border: 2px solid #e6c675;
+  }
+  .tile-24 .tile-num {
+    font-size: 2.4rem;
+  }
+
+  .bento-tile.is-locked {
+    opacity: 0.82;
+    filter: saturate(0.72);
+  }
+  .bento-tile.is-today {
+    outline: 3px solid #2c1d18;
+    outline-offset: 2px;
+  }
+
+  /* Modal carta */
+  .letter-modal {
+    border: none;
+    border-radius: 24px;
+    padding: 0;
+    max-width: 520px;
+    width: calc(100% - 2rem);
+    margin: auto;
+    background: transparent;
+  }
+  .letter-modal::backdrop {
+    background: rgba(34, 20, 16, 0.62);
+    backdrop-filter: blur(3px);
+  }
+  .modal-paper {
+    background: #fffdf8;
+    border: 1.5px solid #decbb8;
+    border-radius: 24px;
+    padding: 2rem 1.5rem 1.75rem;
+    position: relative;
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.25);
+  }
+  .close-btn {
+    position: absolute;
+    top: 0.9rem;
+    right: 1rem;
+    background: none;
+    border: none;
+    font-size: 1.8rem;
+    line-height: 1;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+  .modal-tag {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--burgundy);
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+  }
+  .modal-heading {
+    font-size: 1.6rem;
+    margin-bottom: 1rem;
+    color: var(--ink-dark);
+  }
+  .modal-body {
+    white-space: pre-line;
+    font-size: 1.05rem;
+    line-height: 1.75;
+    color: #362520;
+  }
+  .modal-sign {
+    margin-top: 1.5rem;
+    text-align: right;
+    font-size: 2.1rem;
+    color: var(--burgundy);
+  }
+
+  @media (max-width: 520px) {
+    .bento-grid {
+      grid-template-columns: repeat(3, 1fr);
+      grid-auto-rows: 86px;
+    }
+    .daily-banner {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+</style>
+
+<script>
+  const appEl = document.getElementById('reader-app');
+  if (appEl) {
+    const calendar = JSON.parse(appEl.dataset.calendar || '{}');
+    const doorScreen = document.getElementById('door-screen');
+    const boardScreen = document.getElementById('board-screen');
+    const knockBtn = document.getElementById('knock-btn');
+    const dailyBanner = document.getElementById('daily-banner');
+    const dailyBannerMsg = document.getElementById('daily-banner-msg');
+    const openTodayBtn = document.getElementById('open-today-btn');
+    const demoToggle = document.getElementById('demo-toggle');
+    const modal = document.getElementById('letter-modal');
+    const closeModal = document.getElementById('close-modal');
+
+    let simulateDecember = false;
+
+    function getUnlockedMaxDay() {
+      if (simulateDecember) return 24;
+      const now = new Date();
+      const month = now.getMonth(); // 11 = diciembre
+      const date = now.getDate();
+      if (month === 11) {
+        return Math.min(date, 24);
+      }
+      return 0;
+    }
+
+    function renderBoardState() {
+      const maxDay = getUnlockedMaxDay();
+      const tiles = document.querySelectorAll('.bento-tile');
+
+      tiles.forEach((tile) => {
+        const day = Number(tile.dataset.day);
+        const statusEl = document.getElementById(`status-${day}`);
+        const hasLetter = Boolean(calendar.letters?.[String(day)]?.content?.trim());
+
+        tile.classList.remove('is-locked', 'is-today');
+
+        if (day <= maxDay) {
+          statusEl.textContent = hasLetter ? '💌' : '✨';
+          if (day === maxDay) tile.classList.add('is-today');
+        } else {
+          tile.classList.add('is-locked');
+          statusEl.textContent = '🔒';
+        }
+      });
+
+      if (maxDay >= 1 && maxDay <= 24) {
+        dailyBanner.classList.remove('hidden');
+        dailyBannerMsg.textContent = `¡Ya tu carta del día ${maxDay} de diciembre está disponible! Corre a leerla.`;
+        openTodayBtn.onclick = () => openDayModal(maxDay);
+      } else {
+        dailyBanner.classList.remove('hidden');
+        dailyBannerMsg.textContent = 'Las cartas comenzarán a abrirse el 1 de diciembre a las 00:00.';
+        openTodayBtn.classList.add('hidden');
+      }
+    }
+
+    function openDayModal(day) {
+      const maxDay = getUnlockedMaxDay();
+      const tagEl = document.getElementById('modal-date-tag');
+      const titleEl = document.getElementById('modal-title');
+      const bodyEl = document.getElementById('modal-body');
+      const signEl = document.getElementById('modal-sign');
+
+      if (day > maxDay) {
+        tagEl.textContent = `${day} de diciembre · Aún cerrada`;
+        titleEl.textContent = 'Todavía no es momento...';
+        bodyEl.textContent = `Paciencia, ${calendar.partner_name}. Esta carta se abrirá automáticamente el ${day} de diciembre a las 00:00.`;
+        signEl.textContent = '';
+      } else {
+        const entry = calendar.letters?.[String(day)] || {};
+        tagEl.textContent = `${day} de diciembre`;
+        titleEl.textContent = entry.title?.trim() || `Carta del día ${day}`;
+        bodyEl.textContent =
+          entry.content?.trim() ||
+          `${calendar.creator_name} aún está terminando de escribir esta carta con mucho cariño. Vuelve en un ratito.`;
+        signEl.textContent = `Con amor, ${calendar.creator_name}`;
+      }
+
+      modal.showModal();
+    }
+
+    knockBtn?.addEventListener('click', () => {
+      doorScreen.classList.add('hidden');
+      boardScreen.classList.remove('hidden');
+      renderBoardState();
+    });
+
+    demoToggle?.addEventListener('click', () => {
+      simulateDecember = !simulateDecember;
+      demoToggle.textContent = simulateDecember ? 'Volver a fecha real' : 'Simular Diciembre';
+      openTodayBtn.classList.remove('hidden');
+      renderBoardState();
+    });
+
+    document.querySelectorAll('.bento-tile').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        openDayModal(Number(tile.dataset.day));
+      });
+    });
+
+    closeModal?.addEventListener('click', () => modal.close());
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) modal.close();
+    });
+  }
+</script>
