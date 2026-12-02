@@ -64,9 +64,6 @@ const days = Array.from({ length: 24 }, (_, i) => i + 1);
             <p class="board-sub">Con todo mi amor, {calendar.creator_name}</p>
             <h1 class="board-title">Para {calendar.partner_name}</h1>
           </div>
-          <button id="demo-toggle" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.45rem 0.9rem;">
-            Simular Diciembre
-          </button>
         </header>
 
         <!-- Aviso dentro de la app cuando la carta del día ya está disponible -->
@@ -406,14 +403,11 @@ const days = Array.from({ length: 24 }, (_, i) => i + 1);
     const dailyBanner = document.getElementById('daily-banner');
     const dailyBannerMsg = document.getElementById('daily-banner-msg');
     const openTodayBtn = document.getElementById('open-today-btn');
-    const demoToggle = document.getElementById('demo-toggle');
     const modal = document.getElementById('letter-modal');
     const closeModal = document.getElementById('close-modal');
 
-    let simulateDecember = false;
 
     function getUnlockedMaxDay() {
-      if (simulateDecember) return 24;
       const now = new Date();
       const month = now.getMonth(); // 11 = diciembre
       const date = now.getDate();
@@ -422,7 +416,6 @@ const days = Array.from({ length: 24 }, (_, i) => i + 1);
       }
       return 0;
     }
-
     function renderBoardState() {
       const maxDay = getUnlockedMaxDay();
       const tiles = document.querySelectorAll('.bento-tile');
@@ -482,13 +475,6 @@ const days = Array.from({ length: 24 }, (_, i) => i + 1);
     knockBtn?.addEventListener('click', () => {
       doorScreen.classList.add('hidden');
       boardScreen.classList.remove('hidden');
-      renderBoardState();
-    });
-
-    demoToggle?.addEventListener('click', () => {
-      simulateDecember = !simulateDecember;
-      demoToggle.textContent = simulateDecember ? 'Volver a fecha real' : 'Simular Diciembre';
-      openTodayBtn.classList.remove('hidden');
       renderBoardState();
     });
 
